@@ -1,9 +1,10 @@
-tensorflow >=2.7.0
-seaborn
-matplotlib
-numpy
-scipy
+brain_pipe
 brian2
 brian2hears
 librosa
-brain_pipe
+matplotlib
+numpy
+rich[jupyter]
+scipy
+seaborn
+tensorflow >=2.7.0

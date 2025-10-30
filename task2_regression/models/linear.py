@@ -1,4 +1,5 @@
-""" This module contains linear backward model"""
+"""This module contains linear backward model"""
+
 import tensorflow as tf
 
 from task2_regression.models.vlaai import pearson_tf, pearson_tf_non_averaged
@@ -43,6 +44,7 @@ def pearson_metric_cut(y_true, y_pred, axis=1):
     """
     return pearson_tf(y_true[:, : tf.shape(y_pred)[1], :], y_pred, axis=axis)
 
+
 @tf.function
 def pearson_metric_cut_non_averaged(y_true, y_pred, axis=1):
     """Pearson metric function.
@@ -60,8 +62,9 @@ def pearson_metric_cut_non_averaged(y_true, y_pred, axis=1):
         Pearson metric.
         Shape is (batch_size, 1, n_features)
     """
-    return pearson_tf_non_averaged(y_true[:, : tf.shape(y_pred)[1], :], y_pred, axis=axis)
-
+    return pearson_tf_non_averaged(
+        y_true[:, : tf.shape(y_pred)[1], :], y_pred, axis=axis
+    )
 
 
 def simple_linear_model(integration_window=32, nb_filters=1, nb_channels=64):
@@ -76,9 +79,11 @@ def simple_linear_model(integration_window=32, nb_filters=1, nb_channels=64):
     model.compile(
         tf.keras.optimizers.Adam(),
         loss=pearson_loss_cut,
-        metrics=[pearson_metric_cut], run_eagerly=True
+        metrics=[pearson_metric_cut],
+        run_eagerly=True,
     )
     return model
+
 
 def simple_linear_model_stimulus(integration_window=32, nb_filters=1, nb_channels=64):
     inp = tf.keras.layers.Input(
@@ -86,8 +91,6 @@ def simple_linear_model_stimulus(integration_window=32, nb_filters=1, nb_channel
             None,
             nb_channels,
         )
-
-
     )
     # env = abs(s)
     # f0= np.phase(s)
@@ -102,6 +105,7 @@ def simple_linear_model_stimulus(integration_window=32, nb_filters=1, nb_channel
     model.compile(
         tf.keras.optimizers.Adam(),
         loss=pearson_loss_cut,
-        metrics=[pearson_metric_cut], run_eagerly=True
+        metrics=[pearson_metric_cut],
+        run_eagerly=True,
     )
     return model

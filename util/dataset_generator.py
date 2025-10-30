@@ -1,6 +1,8 @@
 """Code for the dataset_generator for both tasks."""
+
 import itertools
 import os
+
 import numpy as np
 import tensorflow as tf
 
@@ -37,30 +39,41 @@ def batch_equalizer_fn(*args):
     all_features = [new_eeg]
 
     # create args
-    args_to_zip = [args[i::num_stimuli] for i in range(1,num_stimuli+1)]
+    args_to_zip = [args[i::num_stimuli] for i in range(1, num_stimuli + 1)]
     for stimuli_features in zip(*args_to_zip):
-
         for i in range(num_stimuli):
             stimulus_rolled = tf.roll(stimuli_features, shift=i, axis=0)
             # reshape stimulus_rolled to merge the first two dimensions
-            stimulus_rolled = tf.reshape(stimulus_rolled, [tf.shape(stimulus_rolled)[0] * tf.shape(stimulus_rolled)[1], stimuli_features[0].shape[-2], stimuli_features[0].shape[-1]])
+            stimulus_rolled = tf.reshape(
+                stimulus_rolled,
+                [
+                    tf.shape(stimulus_rolled)[0] * tf.shape(stimulus_rolled)[1],
+                    stimuli_features[0].shape[-2],
+                    stimuli_features[0].shape[-1],
+                ],
+            )
 
             all_features.append(stimulus_rolled)
     labels = tf.concat(
         [
-            tf.tile(tf.constant([[1 if ii == i else 0 for ii in range(num_stimuli)]]), [tf.shape(eeg)[0], 1]) for i in range(num_stimuli)
-        ], axis=0
+            tf.tile(
+                tf.constant([[1 if ii == i else 0 for ii in range(num_stimuli)]]),
+                [tf.shape(eeg)[0], 1],
+            )
+            for i in range(num_stimuli)
+        ],
+        axis=0,
     )
 
     return tuple(all_features), labels
 
+
 def shuffle_fn(args, number_mismatch):
     # repeat the last argument number_ mismatch times
     args = list(args)
-    for _  in range(number_mismatch):
+    for _ in range(number_mismatch):
         args.append(tf.random.shuffle(args[-1]))
     return tuple(args)
-
 
 
 def create_tf_dataset(
@@ -71,7 +84,7 @@ def create_tf_dataset(
     batch_size=64,
     data_types=(tf.float32, tf.float32),
     feature_dims=(64, 1),
-    number_mismatch = None # None for regression, 2 or 4 for match-mismatch
+    number_mismatch=None,  # None for regression, 2 or 4 for match-mismatch
 ):
     """Creates a tf.data.Dataset.
 
@@ -115,19 +128,17 @@ def create_tf_dataset(
     # window dataset
     dataset = dataset.map(
         lambda *args: [
-            tf.signal.frame(arg, window_length, hop_length, axis=0)
-            for arg in args
+            tf.signal.frame(arg, window_length, hop_length, axis=0) for arg in args
         ],
-        num_parallel_calls=tf.data.AUTOTUNE
+        num_parallel_calls=tf.data.AUTOTUNE,
     )
 
     if number_mismatch is not None:
         # map second argument to shifted version
 
-
-        dataset = dataset.map( lambda *args : shuffle_fn(args, number_mismatch),
-
-            num_parallel_calls=tf.data.AUTOTUNE
+        dataset = dataset.map(
+            lambda *args: shuffle_fn(args, number_mismatch),
+            num_parallel_calls=tf.data.AUTOTUNE,
         )
     # batch data
     dataset = dataset.interleave(
@@ -141,8 +152,7 @@ def create_tf_dataset(
 
     if batch_equalizer_fn is not None:
         # Create the labels and make sure classes are balanced
-        dataset = dataset.map(batch_equalizer_fn,
-                              num_parallel_calls=tf.data.AUTOTUNE)
+        dataset = dataset.map(batch_equalizer_fn, num_parallel_calls=tf.data.AUTOTUNE)
 
     return dataset
 
@@ -162,11 +172,12 @@ def group_recordings(files):
         by the self.feature_sort_fn.
     """
     new_files = []
-    grouped = itertools.groupby(sorted(files), lambda x: "_-_".join(os.path.basename(x).split("_-_")[:3]))
+    grouped = itertools.groupby(
+        sorted(files), lambda x: "_-_".join(os.path.basename(x).split("_-_")[:3])
+    )
     for recording_name, feature_paths in grouped:
         new_files += [sorted(feature_paths, key=lambda x: "0" if x == "eeg" else x)]
     return new_files
-
 
 
 class DataGenerator:
@@ -191,7 +202,6 @@ class DataGenerator:
         self.window_length = window_length
         self.files = self.group_recordings(files)
 
-
     def group_recordings(self, files):
         """Group recordings and corresponding stimuli.
 
@@ -207,7 +217,9 @@ class DataGenerator:
             by the self.feature_sort_fn.
         """
         new_files = []
-        grouped = itertools.groupby(sorted(files), lambda x: "_-_".join(os.path.basename(x).split("_-_")[:3]))
+        grouped = itertools.groupby(
+            sorted(files), lambda x: "_-_".join(os.path.basename(x).split("_-_")[:3])
+        )
         for recording_name, feature_paths in grouped:
             new_files += [sorted(feature_paths, key=lambda x: "0" if x == "eeg" else x)]
         return new_files
@@ -232,12 +244,11 @@ class DataGenerator:
         for feature in self.files[recording_index]:
             f = np.load(feature).astype(np.float32)
             if f.ndim == 1:
-                f = f[:,None]
+                f = f[:, None]
 
             data += [f]
         data = self.prepare_data(data)
         return tuple(tf.constant(x) for x in data)
-
 
     def __call__(self):
         """Load data for the next recording.
@@ -260,7 +271,4 @@ class DataGenerator:
     def prepare_data(self, data):
         # make sure data has dimensionality of (n_samples, n_features)
 
-
         return data
-
-

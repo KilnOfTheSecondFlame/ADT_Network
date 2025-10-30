@@ -1,45 +1,42 @@
 """Run the default preprocessing pipeline on soarrKULee."""
+
 import argparse
 import datetime
 import gzip
 import json
 import logging
+import math
 import os
-from typing import Any, Dict, Sequence
+from typing import Any, Dict
 
 import librosa
 import numpy as np
-import math
 import scipy.signal.windows
 from brain_pipe.dataloaders.path import GlobLoader
 from brain_pipe.pipeline.default import DefaultPipeline
 from brain_pipe.preprocessing.brain.artifact import (
-    InterpolateArtifacts,
     ArtifactRemovalMWF,
+    InterpolateArtifacts,
 )
-from brain_pipe.preprocessing.brain.eeg.biosemi import (
-    biosemi_trigger_processing_fn,
-)
+from brain_pipe.preprocessing.brain.eeg.biosemi import biosemi_trigger_processing_fn
 from brain_pipe.preprocessing.brain.eeg.load import LoadEEGNumpy
 from brain_pipe.preprocessing.brain.epochs import SplitEpochs
 from brain_pipe.preprocessing.brain.link import (
-    LinkStimulusToBrainResponse,
     BIDSStimulusInfoExtractor,
+    LinkStimulusToBrainResponse,
 )
 from brain_pipe.preprocessing.brain.rereference import CommonAverageRereference
-from brain_pipe.preprocessing.brain.trigger import (
-    AlignPeriodicBlockTriggers,
-)
+from brain_pipe.preprocessing.brain.trigger import AlignPeriodicBlockTriggers
 from brain_pipe.preprocessing.filter import SosFiltFilt
 from brain_pipe.preprocessing.resample import ResamplePoly
 from brain_pipe.preprocessing.stimulus.audio.envelope import GammatoneEnvelope
 from brain_pipe.preprocessing.stimulus.audio.spectrogram import LibrosaMelSpectrogram
-
 from brain_pipe.preprocessing.stimulus.load import LoadStimuli
 from brain_pipe.runner.default import DefaultRunner
 from brain_pipe.save.default import DefaultSave
+
 # from mel import DefaultSave
-from brain_pipe.utils.log import default_logging, DefaultFormatter
+from brain_pipe.utils.log import DefaultFormatter, default_logging
 from brain_pipe.utils.path import BIDSStimulusGrouper
 
 
@@ -208,17 +205,22 @@ def bids_filename_fn(data_dict, feature_name, set_name=None):
 
     return os.path.join(subject, session, filename + ".npy")
 
+
 def get_hop_length(arg, data_dict):
     return int((1 / 128) * data_dict["stimulus_sr"])
+
+
 def get_n_fft(arg, data_dict):
     return int(math.pow(2, math.ceil(math.log2(int(0.025 * data_dict["stimulus_sr"])))))
+
+
 def get_win_length(arg, data_dict):
     return int(0.025 * data_dict["stimulus_sr"])
 
-def get_default_librosa_kwargs():
 
+def get_default_librosa_kwargs():
     librosa_kwargs = {
-        "window": 'hann',
+        "window": "hann",
         "hop_length": get_hop_length,
         "n_fft": get_n_fft,
         "win_length": get_win_length,
@@ -227,17 +229,18 @@ def get_default_librosa_kwargs():
         "htk": False,
         "n_mels": 10,
         "center": False,
-        "norm": 'slaney'
+        "norm": "slaney",
     }
     return librosa_kwargs
 
+
 def run_preprocessing_pipeline(
-        root_dir,
-        preprocessed_stimuli_dir,
-        preprocessed_eeg_dir,
-        nb_processes=4,
-        overwrite=False,
-        log_path="sparrKULee.log",
+    root_dir,
+    preprocessed_stimuli_dir,
+    preprocessed_eeg_dir,
+    nb_processes=4,
+    overwrite=False,
+    log_path="sparrKULee.log",
 ):
     """Construct and run the preprocessing on SparrKULee.
 
@@ -290,11 +293,16 @@ def run_preprocessing_pipeline(
             LoadStimuli(load_fn=temp_stimulus_load_fn),
             GammatoneEnvelope(),
             LibrosaMelSpectrogram(librosa_kwargs=get_default_librosa_kwargs()),
-            ResamplePoly(64, data_key = ['spectrogram_data', 'envelope_data'], sampling_frequency_key = ['spectrogram_sr', 'stimulus_sr'], axis=0),
+            ResamplePoly(
+                64,
+                data_key=["spectrogram_data", "envelope_data"],
+                sampling_frequency_key=["spectrogram_sr", "stimulus_sr"],
+                axis=0,
+            ),
             DefaultSave(
                 preprocessed_stimuli_dir,
-                to_save={'mel': 'spectrogram_data', 'envelope': 'envelope_data' },
-                overwrite=overwrite
+                to_save={"mel": "spectrogram_data", "envelope": "envelope_data"},
+                overwrite=overwrite,
             ),
             DefaultSave(preprocessed_stimuli_dir, overwrite=overwrite),
         ],
@@ -348,7 +356,6 @@ def run_preprocessing_pipeline(
         logging_config=lambda: None,
     ).run(
         [(data_loader, eeg_pipeline)],
-
     )
 
 
@@ -356,7 +363,7 @@ if __name__ == "__main__":
     # Load the config
     # get the top folder of the dataset
     challenge_folder = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(challenge_folder, 'util', 'config.json'), "r") as f:
+    with open(os.path.join(challenge_folder, "util", "config.json"), "r") as f:
         config = json.load(f)
 
     # Set the correct paths as default arguments
@@ -377,16 +384,15 @@ if __name__ == "__main__":
         type=int,
         default=-1,
         help="Number of processes to use for the preprocessing. "
-             "The default is to use all available cores (-1).",
+        "The default is to use all available cores (-1).",
     )
     parser.add_argument(
         "--overwrite", action="store_true", help="Overwrite existing files"
     )
     parser.add_argument(
-        "--log_path", type=str, default=os.path.join(
-            default_log_folder,
-            "sparrKULee_{datetime}.log"
-        )
+        "--log_path",
+        type=str,
+        default=os.path.join(default_log_folder, "sparrKULee_{datetime}.log"),
     )
     parser.add_argument(
         "--dataset_folder",

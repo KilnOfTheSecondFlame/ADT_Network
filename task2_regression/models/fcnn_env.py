@@ -1,14 +1,15 @@
 import tensorflow as tf
 
+
 class FCNN(tf.keras.models.Model):
     def __init__(self, num_samples, dropout_rate=0.35):
         super(FCNN, self).__init__()
         self.flatten = tf.keras.layers.Flatten()
-        self.dense1 = tf.keras.layers.Dense(1110, activation='tanh')
+        self.dense1 = tf.keras.layers.Dense(1110, activation="tanh")
         self.dropout1 = tf.keras.layers.Dropout(dropout_rate)
-        self.dense2 = tf.keras.layers.Dense(555, activation='tanh')
+        self.dense2 = tf.keras.layers.Dense(555, activation="tanh")
         self.dropout2 = tf.keras.layers.Dropout(dropout_rate)
-        self.linear = tf.keras.layers.Dense(num_samples, activation='linear')
+        self.linear = tf.keras.layers.Dense(num_samples, activation="linear")
 
     def call(self, inputs):
         x = self.flatten(inputs)
@@ -18,22 +19,25 @@ class FCNN(tf.keras.models.Model):
         x = self.dropout2(x)
         x = self.linear(x)
         return x
-    
+
     def get_config(self):
         config = super().get_config().copy()
-        config.update({
-            'flatten': self.flatten,
-            'dense1': self.dense1,
-            'dropout1': self.dropout1,
-            'dense2': self.dense2,
-            'dropout2': self.dropout2,
-            'linear': self.linear
-        })
+        config.update(
+            {
+                "flatten": self.flatten,
+                "dense1": self.dense1,
+                "dropout1": self.dropout1,
+                "dense2": self.dense2,
+                "dropout2": self.dropout2,
+                "linear": self.linear,
+            }
+        )
         return config
-    
+
     @classmethod
     def from_config(cls, config):
         return cls(**config)
+
 
 def pearson_tf(y_true, y_pred, axis=1):
     """Pearson correlation function implemented in tensorflow.
@@ -69,6 +73,7 @@ def pearson_tf(y_true, y_pred, axis=1):
 
     # Compute the pearson correlation
     return tf.reduce_mean(tf.math.divide_no_nan(numerator, denominator), axis=-1)
+
 
 def pearson_tf_non_averaged(y_true, y_pred, axis=1):
     """Pearson correlation function implemented in tensorflow.
@@ -144,12 +149,13 @@ def pearson_metric(y_true, y_pred, axis=1):
         Shape is (batch_size, 1, n_features)
     """
     return pearson_tf(y_true, y_pred, axis=axis)
-    
-if __name__ == '__main__':
+
+
+if __name__ == "__main__":
     model = FCNN(320)
     model.build((None, 320, 64))
     model.summary()
     x = tf.random.uniform((100, 320, 64))
     y = tf.random.uniform((100, 320, 1))
-    model.compile(optimizer='adam', loss='mse')
+    model.compile(optimizer="adam", loss="mse")
     model.fit(x, y, epochs=2, batch_size=32)
