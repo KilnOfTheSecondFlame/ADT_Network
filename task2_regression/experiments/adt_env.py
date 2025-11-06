@@ -4,18 +4,45 @@ import glob
 import json
 import logging
 import os
+from pathlib import Path
 
 # set gpu private
 os.environ["TF_GPU_THREAD_MODE"] = "gpu_private"
+import argparse
+import datetime
 import sys
+from uuid import uuid4
 
 import tensorflow as tf
+
+from task2_regression.models.adt_env import ADT, pearson_loss, pearson_metric
+from util.dataset_generator import DataGenerator, create_tf_dataset
 
 # add base path to sys
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-from task2_regression.models.adt_env import ADT, pearson_loss, pearson_metric
-from util.dataset_generator import DataGenerator, create_tf_dataset
+
+script_parser = argparse.ArgumentParser(
+    prog="ADTNetTraining",
+    description="Trains or evaluates an ADTNetwork model. Use a checkpoint argument to"
+    "do the evaluation, otherwise it is assumed you want to train a new"
+    "model.",
+    usage="python task2_regression/experiments/adt_env.py",
+)
+script_parser.add_argument(
+    "-a",
+    "--assets_path",
+    default="assets/training",
+    help="Path to save model and log files to",
+)
+script_parser.add_argument(
+    "-c",
+    "--checkpoint_file",
+    default=None,
+    help="If given the script will evaluate the checkpoint of the ADTNetwork model on"
+    "the DTU dataset.",
+)
+script_arguments = script_parser.parse_args()
 
 
 def evaluate_model(model, test_dict):
@@ -46,6 +73,10 @@ def evaluate_model(model, test_dict):
 
 
 if __name__ == "__main__":
+    date_string = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
+    model_uuid = uuid4()
+    assets_path = Path(script_arguments.assets_path)
+
     # Parameters
     # Length of the decision window
     fs = 64
@@ -56,14 +87,11 @@ if __name__ == "__main__":
     patience = 10
     batch_size = 64
     only_evaluate = False
-    training_log_filename = "training_log.csv"
-    results_filename = "eval.json"
+    training_log_filename = assets_path / f"{date_string}_{model_uuid}_training_log.csv"
+    results_filename = assets_path / f"{date_string}_{model_uuid}_eval.json"
 
-    # Get the path to the config gile
-    experiments_folder = os.path.dirname(__file__)
-    task_folder = os.path.dirname(experiments_folder)
-    util_folder = os.path.join(os.path.dirname(task_folder), "util")
-    config_path = os.path.join(util_folder, "config.json")
+    util_folder = Path(__file__).parent.parent / "util"
+    config_path = util_folder / "config.json"
 
     # Load the config
     with open(config_path) as fp:
@@ -77,8 +105,13 @@ if __name__ == "__main__":
     features = ["eeg"] + stimulus_features
 
     # Create a directory to store (intermediate) results
-    results_folder = os.path.join(experiments_folder, "results_adt_env_best")
-    os.makedirs(results_folder, exist_ok=True)
+    results_folder = assets_path / f"{date_string}_{model_uuid}_results_adt_env_best"
+    results_folder.mkdir(parents=True, exist_ok=True)
+
+    checkpoint_path = None
+    if script_arguments.checkpoint_file is not None:
+        only_evaluate = True
+        checkpoint_path = Path(script_arguments.checkpoint_file)
 
     # create the model
     model = ADT(
@@ -103,10 +136,7 @@ if __name__ == "__main__":
 
     if only_evaluate:
         model.build(input_shape=(None, 320, 64))
-        model.load_weights(
-            "task2_regression/experiments/results_ertnet_env_mask_best/model.h5"
-        )
-        # model.load_weights(model_path)
+        model.load_weights(checkpoint_path)
     else:
         train_files = [
             x
@@ -143,7 +173,6 @@ if __name__ == "__main__":
         )
 
         # Train the model
-        # model.load_weights(model_path)
         model.fit(
             dataset_train,
             epochs=epochs,
