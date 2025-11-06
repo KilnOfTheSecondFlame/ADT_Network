@@ -19,7 +19,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
 from task2_regression.models.linear import simple_linear_model
-from util.dataset_generator import DataGenerator, create_tf_dataset
+from utils.dataset_generator import DataGenerator, create_tf_dataset
 
 
 def evaluate_model(model, test_dict):

@@ -13,7 +13,7 @@ import tensorflow as tf
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from task2_regression.models.fcnn_env import FCNN, pearson_loss, pearson_metric
-from util.dataset_generator import DataGenerator, create_tf_dataset
+from utils.dataset_generator import DataGenerator, create_tf_dataset
 
 
 def evaluate_model(model, test_dict):

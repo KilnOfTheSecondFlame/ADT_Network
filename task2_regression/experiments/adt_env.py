@@ -1,26 +1,26 @@
 """experiment for the ADT Network."""
 
+import os
+import sys
+
+# add base path to sys to get importable modules
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
+# set gpu private
+os.environ["TF_GPU_THREAD_MODE"] = "gpu_private"
+
+import argparse
+import datetime
 import glob
 import json
 import logging
-import os
 from pathlib import Path
-
-# set gpu private
-os.environ["TF_GPU_THREAD_MODE"] = "gpu_private"
-import argparse
-import datetime
-import sys
 from uuid import uuid4
 
 import tensorflow as tf
 
 from task2_regression.models.adt_env import ADT, pearson_loss, pearson_metric
-from util.dataset_generator import DataGenerator, create_tf_dataset
-
-# add base path to sys
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", ".."))
-
+from utils.dataset_generator import DataGenerator, create_tf_dataset
+from utils.tensorflow_utils import load_weights_by_name
 
 script_parser = argparse.ArgumentParser(
     prog="ADTNetTraining",
@@ -37,10 +37,10 @@ script_parser.add_argument(
 )
 script_parser.add_argument(
     "-c",
-    "--checkpoint_file",
+    "--checkpoint_path",
     default=None,
-    help="If given the script will evaluate the checkpoint of the ADTNetwork model on"
-    "the DTU dataset.",
+    help="If set the script will evaluate the model checkpoint under the provided path "
+    "of the ADTNetwork model on the DTU dataset.",
 )
 script_arguments = script_parser.parse_args()
 
@@ -87,11 +87,11 @@ if __name__ == "__main__":
     patience = 10
     batch_size = 64
     only_evaluate = False
-    training_log_filename = assets_path / f"{date_string}_{model_uuid}_training_log.csv"
-    results_filename = assets_path / f"{date_string}_{model_uuid}_eval.json"
+    training_log_filename = f"{date_string}_{model_uuid}_training_log.csv"
+    results_filename = f"{date_string}_{model_uuid}_eval.json"
 
-    util_folder = Path(__file__).parent.parent / "util"
-    config_path = util_folder / "config.json"
+    utils_folder = Path(__file__).parent.parent.parent / "utils"
+    config_path = utils_folder / "config.json"
 
     # Load the config
     with open(config_path) as fp:
@@ -100,18 +100,22 @@ if __name__ == "__main__":
     # Provide the path of the dataset
     # which is split already to train, val, test
 
-    data_folder = os.path.join("./", config["split_folder"])
+    data_folder = (
+        Path(config["dataset_folder"])
+        / config["derivatives_folder"]
+        / config["split_folder"]
+    )
     stimulus_features = ["envelope"]
     features = ["eeg"] + stimulus_features
 
     # Create a directory to store (intermediate) results
-    results_folder = assets_path / f"{date_string}_{model_uuid}_results_adt_env_best"
+    results_folder = assets_path / f"{date_string}_{model_uuid}_results_adt"
     results_folder.mkdir(parents=True, exist_ok=True)
 
     checkpoint_path = None
-    if script_arguments.checkpoint_file is not None:
+    if script_arguments.checkpoint_path is not None:
         only_evaluate = True
-        checkpoint_path = Path(script_arguments.checkpoint_file)
+        checkpoint_path = Path(script_arguments.checkpoint_path)
 
     # create the model
     model = ADT(
@@ -132,11 +136,15 @@ if __name__ == "__main__":
         loss=pearson_loss,
         metrics=[pearson_metric],
     )
-    model_path = os.path.join(results_folder, "model.h5")
+    model_path = results_folder / "model.keras"  # HDF5 considered legacy for model save
 
     if only_evaluate:
         model.build(input_shape=(None, 320, 64))
-        model.load_weights(checkpoint_path)
+        try:
+            model.load_weights(checkpoint_path)
+        except ValueError:
+            print("`model.load` encountered an error, using fallback method")
+            load_weights_by_name(model, checkpoint_path)
     else:
         train_files = [
             x
@@ -178,12 +186,8 @@ if __name__ == "__main__":
             epochs=epochs,
             validation_data=dataset_val,
             callbacks=[
-                tf.keras.callbacks.ModelCheckpoint(
-                    model_path, save_best_only=True, save_weights_only=True
-                ),
-                tf.keras.callbacks.CSVLogger(
-                    os.path.join(results_folder, training_log_filename)
-                ),
+                tf.keras.callbacks.ModelCheckpoint(model_path, save_best_only=True),
+                tf.keras.callbacks.CSVLogger(results_folder / training_log_filename),
                 tf.keras.callbacks.EarlyStopping(
                     patience=patience, restore_best_weights=True
                 ),
@@ -195,8 +199,6 @@ if __name__ == "__main__":
                     min_lr=0.0001,
                 ),
             ],
-            workers=tf.data.AUTOTUNE,
-            use_multiprocessing=True,
         )
 
     # Evaluate the model on test set
@@ -226,7 +228,7 @@ if __name__ == "__main__":
     evaluation = evaluate_model(model, datasets_test)
 
     # We can save our results in a json encoded file
-    results_path = os.path.join(results_folder, results_filename)
+    results_path = results_folder / results_filename
     with open(results_path, "w") as fp:
         json.dump(evaluation, fp)
     logging.info(f"Results saved at {results_path}")

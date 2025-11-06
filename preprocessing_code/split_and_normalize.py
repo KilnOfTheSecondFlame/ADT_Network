@@ -57,7 +57,8 @@ if __name__ == "__main__":
         # Loop over recordings
         for recording_index, recording in enumerate(all_recordings):
             print(
-                f"\tStarting with recording {recording} ({recording_index + 1}/{len(all_recordings)})..."
+                f"\tStarting with recording {recording} "
+                f"({recording_index + 1}/{len(all_recordings)})..."
             )
 
             # Load EEG from disk
